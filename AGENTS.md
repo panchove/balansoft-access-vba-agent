@@ -1,147 +1,90 @@
 # AGENTS.md — Balansoft Access VBA Agent (NIM Direct)
 
-COM Add-in para Microsoft Access 2010+ (x86) que integra NVIDIA NIM en el VBE.
-Stack: C# 10, .NET Framework 4.8 (net48), WinForms, sin PIAs, enlace tardío vía `dynamic`.
+COM Add-in para **Microsoft Access 2010+ (32-bit)** que integra NVIDIA NIM en el VBE.
+Stack: C# 10, .NET Framework 4.8, WinForms, enlace tardío (`dynamic`) sin PIAs de Office.
 ProgID: `Balansoft.AIAddin.Access` | CLSID: `{d31bf73e-dbe1-4739-84bc-2c974fcd3171}`.
+Estado de cada feature: `specs/README.md` (specs 001–014). El add-in aún no carga en Access (pendiente punto de entrada COM, spec 001).
 
-> Estado: el producto **no carga todavía en Access** (falta el punto de entrada COM, spec 001). El bridge JSON-RPC, el cliente NIM y el almacén DPAPI están implementados con 99 tests verdes.
+## Requisitos
+
+- .NET SDK 9.0.x
+- Windows PowerShell 5.1 (scripts de registro en **PowerShell x86**)
+- Access 32-bit solo para verificación manual
+
+## Comandos canónicos
+
+```powershell
+# Build Debug x86 (siempre los .csproj, nunca el .slnx)
+dotnet build src\Balansoft.AIAddin.Access\Balansoft.AIAddin.Access.csproj -c Debug -p:Platform=x86 -p:PlatformTarget=x86 -v:minimal --nologo
+
+# Build de tests (arrastra la referencia al proyecto principal)
+dotnet build tests\Balansoft.AIAddin.Tests\Balansoft.AIAddin.Tests.csproj -c Debug -p:Platform=x86 -p:PlatformTarget=x86
+
+# Tests unitarios (99, sin integración NIM; .runsettings filtra Category=Integration)
+dotnet vstest tests\Balansoft.AIAddin.Tests\bin\x86\Debug\net48\Balansoft.AIAddin.Tests.dll /Settings:.runsettings /Platform:x86
+
+# Un área concreta
+dotnet vstest <dll> /Settings:.runsettings /Platform:x86 /TestCaseFilter:"FullyQualifiedName~<Área>"
+
+# Atajos recomendados
+.\scripts\dev.ps1 build
+.\scripts\dev.ps1 release
+.\scripts\dev.ps1 test -Filter "FullyQualifiedName~Bridge"
+.\scripts\dev.ps1 pack          # Pack.ps1 -Configuration Release
+.\scripts\dev.ps1 reg           # RegisterAddin.ps1 (PowerShell x86)
+.\scripts\dev.ps1 unreg
+```
+
+## Reglas de build (no negociables)
+
+- **No compiles `Balansoft.AIAddin.slnx` directamente**: `Platform` no se propaga a proyectos SDK-style y la salida va a `bin\<Config>\` en vez de `bin\<Arch>\<Config>\net48\`. Compila siempre los `.csproj`.
+- **Siempre pasa `-p:Platform=x86 -p:PlatformTarget=x86`**. Access de 32 bits no carga ensamblados x64. Los archivos de proyecto no fijan la arquitectura (Constitution P3).
+- `TreatWarningsAsErrors=true`, `WarningLevel=4` → 0 warnings bloquean el merge.
+- `LangVersion=10`, `Nullable=annotations`, net48: sin `Task.WaitAsync`, sin raw strings, sin `System.Net.Http.Json`, sin E/S de archivos async.
 
 ## Reglas duras (CI las verifica y bloquea el merge)
 
-1. **x86 obligatorio:** `PlatformTarget=x86`, `Prefer32Bit=true`. Access x86 no carga ensamblados x64.
-2. **Sin PIAs de Office:** nunca `Microsoft.Office.Interop.*`.
-3. **Sin ROT:** nunca `Marshal.GetActiveObject` ni Running Object Table.
-4. **`dynamic` solo en `Helpers/BlsComHelper.cs`** (CI lo comprueba en `src/`).
-5. **Ningún `Thread.Sleep` en `tests/`** (CI lo comprueba).
-6. **`TreatWarningsAsErrors=true`** — 0 warnings bloquean el build.
-7. **API key solo en DPAPI** (`BlsSecureStore`, `CurrentUser`). Nunca en logs, excepciones, JSON, registry ni disco.
-8. **Errores COM/NIM se propagan** con categoría + mensaje original. Prohibido éxito falso ni `catch (Exception) { }`.
-9. **Nullable=annotations** (no `disable`).
-10. **Todo acceso a VBE/Access desde hilos no-UI** pasa por marshaling explícito al hilo de UI (`IUiScheduler`).
+1. Sin `Microsoft.Office.Interop.*` en `src/`.
+2. Sin `Marshal.GetActiveObject` ni ROT.
+3. `dynamic` solo en `Helpers/BlsComHelper.cs`.
+4. Sin `Thread.Sleep` en `tests/`.
+5. API key solo en DPAPI (`BlsSecureStore`, `CurrentUser`): nunca en logs, excepciones, JSON, registry ni disco.
+6. Errores COM/NIM propagan con categoría + mensaje original; prohibido `catch (Exception) { }` ni éxito falso.
+7. Todo acceso a VBE/Access desde hilos no-UI pasa por `IUiScheduler` (marshaling explícito).
+8. Pipe: framing `[uint32 LE longitud][UTF-8 JSON]`, máx 1 MB. Las clases `NamedPipe*` anteponen `\\.\pipe\` — usar el nombre pelado (`BlsPipeFraming.DefaultPipeName`).
+9. Identidad de proyecto: SHA-256 de la ruta normalizada.
+10. Un `CancellationTokenSource` por turno de usuario.
 
-## Comandos canónicos
+## Tests
 
-## Comandos canónicos
-
-Compilar los `.csproj` directamente, **no** la solución `.slnx` (no propaga `Platform` a proyectos SDK-style; la salida debe ir a `bin\x86\<Config>\net48\`):
-
-```powershell
-# Build Debug x86
-dotnet build src\Balansoft.AIAddin.Access\Balansoft.AIAddin.Access.csproj -c Debug -p:Platform=x86 -v:minimal --nologo
-
-# Build tests
-dotnet build tests\Balansoft.AIAddin.Tests\Balansoft.AIAddin.Tests.csproj -c Debug -p:Platform=x86
-```
-
-# Tests unitarios (sin integración NIM; .runsettings filtra TestCategory=Integration)
-dotnet vstest tests\Balansoft.AIAddin.Tests\bin\x86\Debug\net48\Balansoft.AIAddin.Tests.dll /Settings:.runsettings /Platform:x86
-```
-
-Registro / desregistro / empaquetado requieren **PowerShell x86** (menú "Windows PowerShell (x86)"):
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\RegisterAddin.ps1
-powershell -ExecutionPolicy Bypass -File scripts\UnregisterAddin.ps1
-powershell -ExecutionPolicy Bypass -File scripts\Pack.ps1 -Configuration Release
-```
-
-## Entorno y gotchas
-
-- **.NET SDK 9.0.x** requerido.
-- **net48 limita APIs:** no `Task.WaitAsync`, no raw strings (C# 11), no `System.Net.Http.Json`, no E/S de archivos async. Para waits con timeout usar `tests/.../TaskTestExtensions.cs`.
-- **Named pipe:** framing `[uint32 LE longitud][UTF-8 JSON]`, máx 1 MB. Las clases `NamedPipe*` anteponen `\\.\pipe\` solas — pasar el nombre completo lo duplica. Usar el nombre pelado (`BlsPipeFraming.DefaultPipeName`).
-- **Scaffold.ps1 está roto** (4 errores de parser, líneas 762-775). **No usar.**
-- **Modelo:** `nvidia/nemotron-3-ultra-550b-a55b` (override por variable de entorno `NIM_MODEL`).
-- **Tests de integración NIM** requieren `NIM_API_KEY` en el entorno (o `.env`); quedan fuera de la CI por defecto.
-- **`.env`** se copia de `.env.example`; nunca se commitea (está en `.gitignore`).
-
-## Estructura
-
-- `src/Balansoft.AIAddin.Access/` — add-in COM, Core, Helpers, UI (WinForms)
-- `tests/Balansoft.AIAddin.Tests/` — 99 tests MSTest (fakes, sin COM real). `BalansoftTest.accdb` es la base de prueba para verificar en Access real (no se usa en la suite por defecto).
-- `specs/` — contratos SDD (001–012, MAYÚSCULAS `NNN-<SLUG>.md`); `specs/README.md` es el índice con estados y tests por spec.
-- `docs/design/` — ADR (`ADR-NNN-<SLUG>.md`)
-- `.opencode/skills/` — skills de OpenCode (bls-*)
-- `Balansoft.AIAddin.slnx` — solución real; **no se compila** directamente
-
-## Gestión de sesiones (historial de chat)
-
-- `BlsChatHistory` implementa `IBlsChatHistory` con:
-  - `ListSessionsAsync(projectKey, ct)` — lista metadatos de sesiones por proyecto.
-  - `LoadSessionAsync(projectKey, sessionId, ct)` — carga una sesión específica.
-  - `CreateSessionAsync(projectKey, title, ct)` — crea una nueva sesión.
-  - `DeleteSessionAsync(projectKey, sessionId, ct)` — elimina una sesión específica (o todo el historial si `sessionId` es null).
-  - `ClearAsync(projectKey, ct)` — elimina todo el historial de un proyecto.
-- La Terminal WinForms (`BlsNimTerminal`) expone un botón **Eliminar** junto al selector de sesiones, con confirmación de borrado.
-- El historial persiste en `%APPDATA%\Balansoft\AIAddin\history\{projectKey}\` con catálogo `sessions.json`.
-
-## Internacionalización (i18n)
-
-- `BlsStrings` (`Helpers/BlsStrings.cs`) provee textos localizados por clave sin dependencias externas.
-- Idioma por defecto: español (`es`). Inglés (`en`), portugués (`pt`) y francés (`fr`) disponibles.
-- Uso: `BlsStrings.Get("AppTitle")` o `BlsStrings.Get("MsgSessionLoaded", nombre)` con formato.
-- Cambiar idioma: `BlsStrings.CurrentLanguage = "en"` (valida que el idioma esté soportado).
-- Fallback: si una clave no existe en el idioma actual, se devuelve la versión en español; si no existe en ningún lado, se devuelve la propia clave.
-- Los textos de la Terminal (`BlsNimTerminal`) ya usan `BlsStrings` para título, botones y mensajes principales, incluyendo un ComboBox de selección de idioma.
-
-## Ejecutar un test o categoría enfocada
-
-Con `vstest` directamente (no `dotnet test`, que sustituye el host en net48):
-
-```powershell
-# Un test por nombre completo
-dotnet vstest tests\Balansoft.AIAddin.Tests\bin\x86\Debug\net48\Balansoft.AIAddin.Tests.dll /Settings:.runsettings /Platform:x86 /TestCaseFilter:"FullyQualifiedName~BlsPipeFramingTests"
-
-# Una categoría (integración requiere NIM_API_KEY)
-dotnet vstest tests\Balansoft.AIAddin.Tests\bin\x86\Debug\net48\Balansoft.AIAddin.Tests.dll /TestCaseFilter:"TestCategory=Integration" /Platform:x86
-```
-
-El filtro `-Filter` también está en `scripts\dev.ps1 test -Filter "<área>"`.
-
-## Variables de entorno
-
-Copia `.env.example` a `.env` (nunca se commitea; está en `.gitignore`):
-
-| Variable | Obligatorio | Valor por defecto |
-|----------|-------------|-------------------|
-| `NIM_API_KEY` | sí (solo integración NIM) | — |
-| `NIM_MODEL` | no | `nvidia/nemotron-3-ultra-550b-a55b` |
-| `NIM_ENDPOINT` | no | `https://integrate.api.nvidia.com/v1/chat/completions` |
-| `NIM_REASONING_EFFORT` | no | `default` |
-| `NIM_DEFAULT_LANGUAGE` | no | `english` |
-
-## Convenciones de commit y PR
-
-Mensajes convencionales con referencia al doc de diseño:
-
-```
-feat: <nombre> (refs design/YYYYMMDD-feature.md)
-fix: <descripción> (closes #<issue>)
-docs: ADR-00X <título>
-test: <descripción>
-chore: <descripción>
-```
-
-Un solo commit por feature a `main`. El PR usa `.github/PULL_REQUEST_TEMPLATE.md` con checklist de rechazo (cualquier ítem en negativo ⇒ rechazo automático salvo justificación explícita en "Notas para el revisor"). Items clave del checklist: sin PIAs, sin ROT, `dynamic` solo en `Helpers/BlsComHelper.cs`, marshaling UI por `IUiScheduler`, API key solo DPAPI, errores propagados, x86, `TreatWarningsAsErrors`, sin `Thread.Sleep` en tests, tests ADR obligatorios presentes.
-
-## Orden de specs (SDD)
-
-El spec **001 (ADDIN-LIFECYCLE) es bloqueante**: sin el punto de entrada COM el add-in no carga en Access y nada más se puede probar allí. Después van 008 (logging) y 009 (registro), necesarios para diagnosticar y desplegar 001. Los specs 002–007 son el transporte y funcionalidad; 004 (terminal) es el mayor gap de calidad (~600 líneas WinForms sin tests). Índice y estados exactos en `specs/README.md`.
-
-## Nueva dependencia NuGet
-
-Requiere ADR (documentar por qué y evaluar compatibilidad net48/x86). No se agrega sin ADR aprobado.
+- 99 tests MSTest, x86, net48. En net48 **`dotnet test` no sirve** (sustituye el host de tests): usar `dotnet vstest`.
+- Integración NIM (`Category=Integration`) necesita `NIM_API_KEY` (copia `.env.example` a `.env`, nunca se commitea) y no corre en CI.
+- net48: para espera con timeout usar `tests/.../TaskTestExtensions.cs`.
 
 ## Versionado y releases
 
-- Versión automática con **Nerdbank.GitVersioning** (`version.json`, SemVer 2).
-- Push de tag `vX.Y.Z` en `main` → `release.yml` → build Release x86 → `Pack.ps1` → GitHub Release con ZIP + `version.txt`.
-- Un solo commit por feature a `main`.
+- Nerdbank.GitVersioning (`version.json`, base 0.1, SemVer 2). Versión de tags `vX.Y.Z` + altura de commit.
+- Local: `.\scripts\Pack.ps1 -Configuration Release` → `Balansoft.AIAddin.Access-<version>-x86.zip` + `version.txt`.
+- Push de tag `v*` en `main` → `release.yml` → GitHub Release con ZIP.
+- `CHANGELOG.md` (Keep a Changelog) se actualiza a mano en cada PR.
 
-## Flujo de trabajo (SDD)
+## Documentación y nombres (CI verifica enlaces)
 
-1. Spec en `specs/` con criterios de aceptación verificables (primero).
-2. Implementar + tests (x86, sin PIAs, `dynamic` aislado).
-3. Verificar: build Debug + Release x86 y suite de tests verde.
-4. PR → CI ejecuta 8 gates: build, tests (99/99), documentos obligatorios, ausencia de PIAs, aislamiento de `dynamic`, ausencia de `Thread.Sleep` en tests, tests de ADR, referencias cruzadas en MDs.
-5. Merge a `main` → tag `v*` → release automático.
+- Specs: `specs/NNN-<SLUG>.md` (mayúsculas). ADRs: `docs/design/ADR-NNN-<SLUG>.md` (ADR-001..014).
+- Si un ADR y el código discrepan, gana el ADR: actualízalo en el mismo PR.
+- Skills: `.opencode/skills/bls-*/SKILL.md`.
+- Enlaces entre Markdown (AGENTS.md, MEMORY.md, docs, specs, skills) son verificados: no dejes referencias rotas.
+
+## PR y commits
+
+- Convencionales: `feat:`, `fix:`, `docs:`, `test:`, `chore:` con `(refs design/...)` o `(closes #n)`.
+- Un commit por feature; squash merge a `main`.
+- PR usa `.github/PULL_REQUEST_TEMPLATE.md` (checklist de rechazo: sin PIAs, sin ROT, `dynamic` aislado, marshaling UI, API key en DPAPI, errores propagados, x86, 0 warnings, sin `Thread.Sleep` en tests, tests ADR del cambio incluidos).
+
+## Gotchas operativos
+
+- `RegisterAddin.ps1` / `UnregisterAddin.ps1` exigen PowerShell x86 (`SysWOW64`); `dev.ps1 reg` ya lo maneja.
+- `Scaffold.ps1` está roto (errores de parser, líneas 762-775): no usarlo.
+- `dist/` y `*.zip` están en `.gitignore` (salidas de build).
+- `BalansoftTest.accdb` en la raíz es para verificar en Access real; la suite de tests no lo usa.
+- Modelo NIM por defecto: `nvidia/nemotron-3-ultra-550b-a55b` (override con `NIM_MODEL`).
