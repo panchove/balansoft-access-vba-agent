@@ -1,0 +1,8 @@
+is_global = true
+build_property.RootNamespace = Balansoft.AIAddin.Tests
+build_property.ProjectDir = C:\desarrollos\balansoft-access-vba-agent\tests\Balansoft.AIAddin.Tests\
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.CsWinRTUseWindowsUIXamlProjections = false
+build_property.EffectiveAnalysisLevelStyle = 
+build_property.EnableCodeStyleSeverity = 
