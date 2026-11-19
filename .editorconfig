@@ -1,0 +1,12 @@
+# EditorConfig for Balansoft AI Add-in
+root = true
+
+# Basic style
+indent_style = space
+indent_size = 4
+end_of_line = crlf
+charset = utf-8-bom
+
+# .NET specific
+dotnet_diagnostic.CA*.severity = warning
+dotnet_analyzer_diagnostic.category-Security.severity = error
