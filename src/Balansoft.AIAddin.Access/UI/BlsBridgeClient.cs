@@ -72,9 +72,12 @@ public sealed class BlsBridgeClient : IBlsBridgeClient
             // atraviesa el hilo del servidor, así que se envía en el request.
             var correlationId = BlsCorrelationContext.CorrelationId;
             var traceId = BlsCorrelationContext.TraceId;
-            var parametersElement = parameters != null
-                ? JsonSerializer.SerializeToElement(parameters)
-                : (JsonElement?)null;
+            var parametersElement = parameters switch
+            {
+                null => (JsonElement?)null,
+                JsonElement je => je.ValueKind == JsonValueKind.Undefined ? (JsonElement?)null : je,
+                _ => JsonSerializer.SerializeToElement(parameters)
+            };
 
             // F4 — la clave se deriva del turno (correlation_id), el método y
             // los parámetros. Un frame reenviado dentro del mismo turno llega

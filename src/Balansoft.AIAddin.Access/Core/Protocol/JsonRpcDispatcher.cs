@@ -238,6 +238,40 @@ public sealed class JsonRpcDispatcher
                     GetStringParam(request, "name"),
                     GetOptionalStringParam(request, "caption"),
                     GetControlsParam(request, "controls"))),
+                JsonRpcMethods.ModifyForm        => await HandleAccessAsync(request, ct, () => _access.ModifyForm(
+                    GetStringParam(request, "name"),
+                    GetOptionalStringParam(request, "caption"),
+                    GetControlsParam(request, "controls"))),
+                JsonRpcMethods.CreateReport      => await HandleAccessAsync(request, ct, () => _access.CreateReport(
+                    GetStringParam(request, "name"),
+                    GetOptionalStringParam(request, "caption"),
+                    GetOptionalStringParam(request, "record_source"),
+                    GetControlsParam(request, "controls"))),
+                JsonRpcMethods.ModifyReport      => await HandleAccessAsync(request, ct, () => _access.ModifyReport(
+                    GetStringParam(request, "name"),
+                    GetOptionalStringParam(request, "caption"),
+                    GetOptionalStringParam(request, "record_source"),
+                    GetControlsParam(request, "controls"))),
+                JsonRpcMethods.DeleteForm        => await HandleAccessAsync(request, ct, () => _access.DeleteForm(
+                    GetStringParam(request, "name"),
+                    GetBoolParam(request, "confirm", false))),
+                JsonRpcMethods.DeleteReport      => await HandleAccessAsync(request, ct, () => _access.DeleteReport(
+                    GetStringParam(request, "name"),
+                    GetBoolParam(request, "confirm", false))),
+                JsonRpcMethods.RunVba            => await HandleAccessAsync(request, ct, () => _access.RunVba(
+                    GetStringParam(request, "procedure"),
+                    GetOptionalStringListParam(request, "args"))),
+                JsonRpcMethods.GetControlProperty => await HandleAccessAsync(request, ct, () => _access.GetControlProperty(
+                    GetStringParam(request, "object_type"),
+                    GetStringParam(request, "object_name"),
+                    GetOptionalStringParam(request, "control_name"),
+                    GetStringParam(request, "property_name"))),
+                JsonRpcMethods.SetControlProperty => await HandleAccessAsync(request, ct, () => _access.SetControlProperty(
+                    GetStringParam(request, "object_type"),
+                    GetStringParam(request, "object_name"),
+                    GetOptionalStringParam(request, "control_name"),
+                    GetStringParam(request, "property_name"),
+                    GetStringParam(request, "value"))),
                 JsonRpcMethods.CreateTable       => await HandleAccessAsync(request, ct, () => _access.CreateTable(
                     GetStringParam(request, "name"),
                     GetColumnsParam(request, "columns"))),
@@ -413,6 +447,22 @@ public sealed class JsonRpcDispatcher
             throw new BlsInvalidParamsException($"Parámetro '{name}' no puede ser vacío");
 
         return value!;
+    }
+
+    private static IReadOnlyList<string>? GetOptionalStringListParam(JsonRpcRequest request, string name)
+    {
+        if (request.Params is { ValueKind: JsonValueKind.Object } obj &&
+            obj.TryGetProperty(name, out var prop) &&
+            prop.ValueKind == JsonValueKind.Array)
+        {
+            var list = new List<string>();
+            foreach (var item in prop.EnumerateArray())
+            {
+                list.Add(item.ToString());
+            }
+            return list;
+        }
+        return null;
     }
 
     private string? GetOptionalStringParam(JsonRpcRequest request, string name)

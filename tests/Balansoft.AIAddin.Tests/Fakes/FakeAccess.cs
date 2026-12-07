@@ -162,6 +162,57 @@ public sealed class FakeAccess : IBlsAccess
         return new CreateFormResult(name, true, count, $"Formulario fake '{name}' creado con {count} controles.");
     }
 
+    public CreateFormResult ModifyForm(string name, string? caption, IReadOnlyList<CreateFormControl>? controls)
+    {
+        BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+        int count = controls?.Count ?? 0;
+        return new CreateFormResult(name, true, count, $"Formulario fake '{name}' modificado con {count} controles.");
+    }
+
+    public ReportOpResult CreateReport(string name, string? caption, string? recordSource, IReadOnlyList<CreateFormControl>? controls)
+    {
+        BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+        int count = controls?.Count ?? 0;
+        return new ReportOpResult(name, true, count, $"Reporte fake '{name}' creado con {count} controles.");
+    }
+
+    public ReportOpResult ModifyReport(string name, string? caption, string? recordSource, IReadOnlyList<CreateFormControl>? controls)
+    {
+        BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+        int count = controls?.Count ?? 0;
+        return new ReportOpResult(name, true, count, $"Reporte fake '{name}' modificado con {count} controles.");
+    }
+
+    public CreateFormResult DeleteForm(string name, bool confirm)
+    {
+        BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+        return new CreateFormResult(name, confirm, 0, $"Formulario fake '{name}' eliminado.");
+    }
+
+    public ReportOpResult DeleteReport(string name, bool confirm)
+    {
+        BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+        return new ReportOpResult(name, confirm, 0, $"Reporte fake '{name}' eliminado.");
+    }
+
+    public VbaRunResult RunVba(string procedure, IReadOnlyList<string>? args)
+    {
+        BlsContract.RequiresNotNullOrWhiteSpace(procedure, nameof(procedure));
+        return new VbaRunResult(procedure, true, null, $"Procedimiento fake '{procedure}' ejecutado.");
+    }
+
+    public ControlPropertyResult GetControlProperty(string objectType, string objectName, string? controlName, string propertyName)
+    {
+        BlsContract.RequiresNotNullOrWhiteSpace(objectName, nameof(objectName));
+        return new ControlPropertyResult(objectName, controlName, propertyName, "", true, "Propiedad fake leída.");
+    }
+
+    public ControlPropertyResult SetControlProperty(string objectType, string objectName, string? controlName, string propertyName, string value)
+    {
+        BlsContract.RequiresNotNullOrWhiteSpace(objectName, nameof(objectName));
+        return new ControlPropertyResult(objectName, controlName, propertyName, value, true, "Propiedad fake actualizada.");
+    }
+
     public TableOpResult CreateTable(string name, IReadOnlyList<CreateColumnSpec> columns)
     {
         BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));

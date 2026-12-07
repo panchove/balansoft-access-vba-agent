@@ -1610,9 +1610,10 @@ public sealed class BlsNimTerminal : Form, IBlsNimSink
         // la instruccion. No se muestra dialogo: la decision se audita con el
         // SHA-256 del payload y el kill switch se comprueba antes y despues.
         var risk = _riskPolicy.GetRisk(call.Name);
+        var wireArgsJson = args.ValueKind == JsonValueKind.Undefined ? "{}" : args.GetRawText();
         if (BlsToolRiskPolicy.RequiresApproval(risk))
         {
-            var approval = BlsApprovalRequest.Create(call.Name, risk, canonicalArgsJson);
+            var approval = BlsApprovalRequest.Create(call.Name, risk, wireArgsJson);
             _logger.Info(
                 "HITL",
                 $"Aprobacion directa por instruccion del usuario: {call.Name} (payload_sha256={approval.PayloadSha256})");
@@ -1637,7 +1638,7 @@ public sealed class BlsNimTerminal : Form, IBlsNimSink
                 authorizationToken = _authorization.Issue(
                     call.Name,
                     null,
-                    BlsApprovalRequest.Create(call.Name, risk, canonicalArgsJson).PayloadSha256);
+                    BlsApprovalRequest.Create(call.Name, risk, wireArgsJson).PayloadSha256);
             }
 
             var result = await _bridgeClient.InvokeAsync<JsonElement>(call.Name, args, ct, authorizationToken);
@@ -1839,6 +1840,9 @@ public sealed class BlsNimTerminal : Form, IBlsNimSink
         var deleteModuleSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"confirm\":{\"type\":\"boolean\"}}}").RootElement;
         var objectDetailSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"type\":{\"type\":\"string\"},\"include_sql\":{\"type\":\"boolean\"},\"max_fields\":{\"type\":\"integer\"}}}").RootElement;
         var createFormSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"caption\":{\"type\":\"string\"},\"controls\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\",\"enum\":[\"TextBox\",\"Label\",\"CommandButton\"]},\"name\":{\"type\":\"string\"},\"label\":{\"type\":\"string\"},\"caption\":{\"type\":\"string\"},\"is_password\":{\"type\":\"boolean\"}},\"required\":[\"type\"]}}},\"required\":[\"name\"]}").RootElement;
+        var modifyFormSchema = createFormSchema;
+        var createReportSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"caption\":{\"type\":\"string\"},\"record_source\":{\"type\":\"string\"},\"controls\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"type\":{\"type\":\"string\",\"enum\":[\"TextBox\",\"Label\",\"CommandButton\"]},\"name\":{\"type\":\"string\"},\"label\":{\"type\":\"string\"},\"caption\":{\"type\":\"string\"},\"is_password\":{\"type\":\"boolean\"}},\"required\":[\"type\"]}}},\"required\":[\"name\"]}").RootElement;
+        var modifyReportSchema = createReportSchema;
         var createTableSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"columns\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"type\":{\"type\":\"string\",\"enum\":[\"AutoNumber\",\"Text\",\"Memo\",\"Integer\",\"Long\",\"Byte\",\"Date\",\"Currency\",\"Boolean\",\"Double\",\"Single\"]},\"size\":{\"type\":\"integer\"},\"primary_key\":{\"type\":\"boolean\"},\"required\":{\"type\":\"boolean\"}},\"required\":[\"name\",\"type\"]}}},\"required\":[\"name\",\"columns\"]}").RootElement;
         var createQuerySchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"sql\":{\"type\":\"string\"}},\"required\":[\"name\",\"sql\"]}").RootElement;
         var executeSqlSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"sql\":{\"type\":\"string\"}},\"required\":[\"sql\"]}").RootElement;
@@ -1846,6 +1850,9 @@ public sealed class BlsNimTerminal : Form, IBlsNimSink
         var listCommandBarsSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"custom_only\":{\"type\":\"boolean\"}}}").RootElement;
         var migrateCommandBarSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"commandbar_name\":{\"type\":\"string\"},\"target_ribbon_name\":{\"type\":\"string\"}},\"required\":[\"commandbar_name\"]}").RootElement;
         var migrateAdpSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"target_accdb_path\":{\"type\":\"string\"}}}").RootElement;
+        var runVbaSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"procedure\":{\"type\":\"string\"},\"args\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"procedure\"]}").RootElement;
+        var getPropSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"object_type\":{\"type\":\"string\",\"enum\":[\"Form\",\"Report\"]},\"object_name\":{\"type\":\"string\"},\"control_name\":{\"type\":\"string\"},\"property_name\":{\"type\":\"string\",\"enum\":[\"Caption\",\"RecordSource\",\"ControlSource\",\"InputMask\",\"Visible\",\"Enabled\",\"DefaultValue\"]}},\"required\":[\"object_type\",\"object_name\",\"property_name\"]}").RootElement;
+        var setPropSchema = JsonDocument.Parse("{\"type\":\"object\",\"properties\":{\"object_type\":{\"type\":\"string\",\"enum\":[\"Form\",\"Report\"]},\"object_name\":{\"type\":\"string\"},\"control_name\":{\"type\":\"string\"},\"property_name\":{\"type\":\"string\",\"enum\":[\"Caption\",\"RecordSource\",\"ControlSource\",\"InputMask\",\"Visible\",\"Enabled\",\"DefaultValue\"]},\"value\":{\"type\":\"string\"}},\"required\":[\"object_type\",\"object_name\",\"property_name\",\"value\"]}").RootElement;
 
         return new List<ToolDefinition>
         {
@@ -1859,7 +1866,12 @@ public sealed class BlsNimTerminal : Form, IBlsNimSink
             new ToolDefinition("project_summary", "Resumen del proyecto Access", emptySchema),
             new ToolDefinition("list_objects", "Lista objetos por categoria", emptySchema),
             new ToolDefinition("object_detail", "Detalle de un objeto", objectDetailSchema),
-            new ToolDefinition("create_form", "Usa esta herramienta para CREAR y modificar formularios Access en la base de datos actual.", createFormSchema),
+            new ToolDefinition("create_form", "Usa esta herramienta para CREAR formularios Access nuevos en la base de datos actual.", createFormSchema),
+            new ToolDefinition("modify_form", "Usa esta herramienta para MODIFICAR un formulario Access existente (titulo y agregar controles).", modifyFormSchema),
+            new ToolDefinition("create_report", "Usa esta herramienta para CREAR reportes Access nuevos en la base de datos actual.", createReportSchema),
+            new ToolDefinition("modify_report", "Usa esta herramienta para MODIFICAR un reporte Access existente (titulo, RecordSource y agregar controles).", modifyReportSchema),
+            new ToolDefinition("delete_form", "Usa esta herramienta para ELIMINAR un formulario Access existente (requiere confirm:true).", deleteModuleSchema),
+            new ToolDefinition("delete_report", "Usa esta herramienta para ELIMINAR un reporte Access existente (requiere confirm:true).", deleteModuleSchema),
             new ToolDefinition("create_table", "Usa esta herramienta para CREAR tablas en la base de datos Access actual.", createTableSchema),
             new ToolDefinition("create_query", "Usa esta herramienta para CREAR o MODIFICAR consultas en la base de datos Access actual.", createQuerySchema),
             new ToolDefinition("execute_sql", "Usa esta herramienta para EJECUTAR SQL DDL/DML en la base de datos Access actual.", executeSqlSchema),
@@ -1867,7 +1879,10 @@ public sealed class BlsNimTerminal : Form, IBlsNimSink
             new ToolDefinition("list_commandbars", "Lista las barras y menus CommandBars clasicos de Access 2003", listCommandBarsSchema),
             new ToolDefinition("migrate_commandbar_to_ribbon", "Migra una CommandBar clasica a un Ribbon XML moderno en USysRibbons", migrateCommandBarSchema),
             new ToolDefinition("inspect_adp", "Inspecciona si el proyecto es un ADP, sus conexiones a SQL Server y conteo de objetos", emptySchema),
-            new ToolDefinition("migrate_adp_to_accdb", "Migra el proyecto ADP a formato nativo ACCDB exportando formularios, informes, macros y modulos", migrateAdpSchema)
+            new ToolDefinition("migrate_adp_to_accdb", "Migra el proyecto ADP a formato nativo ACCDB exportando formularios, informes, macros y modulos", migrateAdpSchema),
+            new ToolDefinition("run_vba", "Ejecuta un procedimiento o funcion VBA publica mediante Application.Run.", runVbaSchema),
+            new ToolDefinition("get_control_property", "Lee una propiedad permitida de un formulario, reporte o control en Access.", getPropSchema),
+            new ToolDefinition("set_control_property", "Asigna una propiedad permitida de un formulario, reporte o control en Access y guarda.", setPropSchema)
         };
     }
 

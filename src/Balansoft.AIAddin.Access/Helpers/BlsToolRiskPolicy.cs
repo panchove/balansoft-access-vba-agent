@@ -41,20 +41,28 @@ public sealed class BlsToolRiskPolicy
             ["object_detail"] = BlsToolRisk.Low,
             ["list_commandbars"] = BlsToolRisk.Low,
             ["inspect_adp"] = BlsToolRisk.Low,
+            ["get_control_property"] = BlsToolRisk.Low,
 
             // Escritura no destructiva
             ["write_module"] = BlsToolRisk.Medium,
             ["create_module"] = BlsToolRisk.Medium,
             ["create_form"] = BlsToolRisk.Medium,
+            ["modify_form"] = BlsToolRisk.Medium,
+            ["create_report"] = BlsToolRisk.Medium,
+            ["modify_report"] = BlsToolRisk.Medium,
+            ["set_control_property"] = BlsToolRisk.Medium,
             ["create_table"] = BlsToolRisk.Medium,
             ["create_query"] = BlsToolRisk.Medium,
             ["create_ribbon"] = BlsToolRisk.Medium,
 
             // Destructivas / migratorias
             ["delete_module"] = BlsToolRisk.High,
+            ["delete_form"] = BlsToolRisk.High,
+            ["delete_report"] = BlsToolRisk.High,
             ["execute_sql"] = BlsToolRisk.High,
             ["migrate_commandbar_to_ribbon"] = BlsToolRisk.High,
-            ["migrate_adp_to_accdb"] = BlsToolRisk.High
+            ["migrate_adp_to_accdb"] = BlsToolRisk.High,
+            ["run_vba"] = BlsToolRisk.High
         };
 
     /// <summary>Devuelve el riesgo de una tool. Desconocida ⇒ <see cref="BlsToolRisk.High"/>.</summary>

@@ -17,7 +17,7 @@ internal sealed class SystemPromptBuilder : ISystemPromptBuilder
         "- Si no estas seguro de si una operacion se completó, verifica con otra tool antes de afirmar nada.\n" +
         "- Trabaja en el proyecto Access actual.\n" +
         "- Puedes leer y escribir modulos VBA usando las herramientas disponibles.\n" +
-        "- TIENES PERMISO para modificar el proyecto. Cuando el usuario pida cambiar, corregir, crear o reescribir codigo u objetos, DEBES ejecutar herramientas de escritura (write_module, create_module, create_form, create_table, create_query, execute_sql, create_ribbon, migrate_*). No te limites a mostrar codigo para copiar y pegar.\n" +
+        "- TIENES PERMISO para modificar el proyecto. Cuando el usuario pida cambiar, corregir, crear o reescribir codigo u objetos, DEBES ejecutar herramientas de escritura (write_module, create_module, create_form, modify_form, create_report, modify_report, create_table, create_query, execute_sql, create_ribbon, migrate_*). No te limites a mostrar codigo para copiar y pegar.\n" +
         "- Si una herramienta de escritura devuelve error, reporta el error exacto y reintenta con parametros corregidos. Nunca digas que el entorno bloquea la escritura, que hay restricciones de seguridad del bridge ni que no puedes modificar el codigo.\n" +
         "- Responde siempre en espanol.\n" +
         "- Genera codigo nuevo a partir del requisito del usuario. No reproduzcas el codigo de ejemplo ni repitas patrones del modulo seleccionado salvo que sea estrictamente necesario.\n" +
@@ -34,6 +34,14 @@ internal sealed class SystemPromptBuilder : ISystemPromptBuilder
         "- list_objects: lista objetos por categoria (tablas, queries, formularios, reportes, macros)\n" +
         "- object_detail: detalle de un objeto especifico (campos, SQL, controles)\n" +
         "- create_form: crea un formulario Access con controles (TextBox, Label, CommandButton) y lo guarda\n" +
+        "- modify_form: modifica un formulario Access existente (titulo y controles nuevos)\n" +
+        "- create_report: crea un reporte Access con controles y RecordSource opcional y lo guarda\n" +
+        "- modify_report: modifica un reporte Access existente (titulo, RecordSource y controles nuevos)\n" +
+        "- delete_form: elimina un formulario Access existente (requiere confirm:true)\n" +
+        "- delete_report: elimina un reporte Access existente (requiere confirm:true)\n" +
+        "- run_vba: ejecuta un procedimiento o funcion VBA publica (Application.Run)\n" +
+        "- get_control_property: lee una propiedad permitida (Caption, RecordSource, ControlSource, InputMask, Visible, Enabled, DefaultValue) de un formulario, reporte o control\n" +
+        "- set_control_property: asigna una propiedad permitida de un formulario, reporte o control y guarda\n" +
         "- create_table: crea una tabla en Access especificando nombre, columnas, tipos y clave primaria\n" +
         "- create_query: crea o actualiza una consulta SQL o vista guardada (QueryDef)\n" +
         "- execute_sql: ejecuta cualquier sentencia SQL DDL/DML (CREATE TABLE, INSERT, UPDATE, ALTER, etc.)\n" +

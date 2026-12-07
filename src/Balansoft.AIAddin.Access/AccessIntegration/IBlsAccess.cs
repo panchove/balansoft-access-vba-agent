@@ -98,6 +98,31 @@ public sealed record CreateFormResult(
     string? Message = null);
 
 /// <summary>
+/// Resultado de crear o modificar un reporte Access.
+/// </summary>
+public sealed record ReportOpResult(
+    string Name,
+    bool Success,
+    int ControlCount,
+    string? Message = null);
+
+/// <summary>Resultado de ejecutar un procedimiento VBA con Application.Run.</summary>
+public sealed record VbaRunResult(
+    string Procedure,
+    bool Success,
+    string? ReturnValue,
+    string? Message = null);
+
+/// <summary>Resultado de leer o escribir una propiedad de formulario/reporte/control.</summary>
+public sealed record ControlPropertyResult(
+    string ObjectName,
+    string? ControlName,
+    string PropertyName,
+    string? Value,
+    bool Success,
+    string? Message = null);
+
+/// <summary>
 /// Especificación de columna para creación de tablas en Access.
 /// </summary>
 public sealed record CreateColumnSpec(
@@ -213,6 +238,30 @@ public interface IBlsAccess
 
     /// <summary>Crea un nuevo formulario Access con sus controles y lo guarda.</summary>
     CreateFormResult CreateForm(string name, string? caption, IReadOnlyList<CreateFormControl>? controls);
+
+    /// <summary>Modifica un formulario Access existente abriéndolo en vista Diseño.</summary>
+    CreateFormResult ModifyForm(string name, string? caption, IReadOnlyList<CreateFormControl>? controls);
+
+    /// <summary>Crea un nuevo reporte Access con sus controles y lo guarda.</summary>
+    ReportOpResult CreateReport(string name, string? caption, string? recordSource, IReadOnlyList<CreateFormControl>? controls);
+
+    /// <summary>Modifica un reporte Access existente abriéndolo en vista Diseño.</summary>
+    ReportOpResult ModifyReport(string name, string? caption, string? recordSource, IReadOnlyList<CreateFormControl>? controls);
+
+    /// <summary>Elimina un formulario Access existente previa confirmación.</summary>
+    CreateFormResult DeleteForm(string name, bool confirm);
+
+    /// <summary>Elimina un reporte Access existente previa confirmación.</summary>
+    ReportOpResult DeleteReport(string name, bool confirm);
+
+    /// <summary>Ejecuta un procedimiento o función VBA pública mediante Application.Run.</summary>
+    VbaRunResult RunVba(string procedure, IReadOnlyList<string>? args);
+
+    /// <summary>Lee una propiedad permitida de un formulario, reporte o control.</summary>
+    ControlPropertyResult GetControlProperty(string objectType, string objectName, string? controlName, string propertyName);
+
+    /// <summary>Asigna una propiedad permitida de un formulario, reporte o control.</summary>
+    ControlPropertyResult SetControlProperty(string objectType, string objectName, string? controlName, string propertyName, string value);
 
     /// <summary>Crea una nueva tabla en Access con las columnas especificadas.</summary>
     TableOpResult CreateTable(string name, IReadOnlyList<CreateColumnSpec> columns);

@@ -626,84 +626,7 @@ namespace Balansoft.AIAddin.Access.Helpers
                     // Propiedades cosméticas no críticas
                 }
 
-                int controlCount = 0;
-
-                // Access constants:
-                // acDetail = 0
-                // acLabel = 100
-                // acTextBox = 109
-                // acCommandButton = 104
-                // 1 pulgada = 1440 twips; 1 cm = 567 twips
-                int topTwips = 300;
-                int leftTwips = 300;
-                int labelWidth = 1800;
-                int textWidth = 3000;
-                int rowHeight = 350;
-                int rowGap = 200;
-
-                if (controls != null && controls.Count > 0)
-                {
-                    foreach (var ctrlSpec in controls)
-                    {
-                        string ctrlType = ctrlSpec.Type?.Trim() ?? string.Empty;
-                        string ctrlName = ctrlSpec.Name?.Trim() ?? string.Empty;
-
-                        if (ctrlType.Equals("CommandButton", StringComparison.OrdinalIgnoreCase) ||
-                            ctrlType.Equals("Button", StringComparison.OrdinalIgnoreCase))
-                        {
-                            // Botón de comando
-                            dynamic btn = app.CreateControl(tempFormName, 104, 0, "", "", leftTwips, topTwips, 1600, 450);
-                            if (!string.IsNullOrWhiteSpace(ctrlName))
-                            {
-                                btn.Name = ctrlName;
-                            }
-                            if (!string.IsNullOrWhiteSpace(ctrlSpec.Caption))
-                            {
-                                btn.Caption = ctrlSpec.Caption;
-                            }
-                            controlCount++;
-                            leftTwips += 1800;
-                            if (leftTwips > 5000)
-                            {
-                                leftTwips = 300;
-                                topTwips += 600;
-                            }
-                        }
-                        else if (ctrlType.Equals("TextBox", StringComparison.OrdinalIgnoreCase))
-                        {
-                            // Si tiene label asociada o texto de etiqueta
-                            if (!string.IsNullOrWhiteSpace(ctrlSpec.Label))
-                            {
-                                dynamic lbl = app.CreateControl(tempFormName, 100, 0, "", "", 300, topTwips, labelWidth, rowHeight);
-                                lbl.Caption = ctrlSpec.Label;
-                                controlCount++;
-                            }
-
-                            dynamic txt = app.CreateControl(tempFormName, 109, 0, "", "", 300 + labelWidth + 100, topTwips, textWidth, rowHeight);
-                            if (!string.IsNullOrWhiteSpace(ctrlName))
-                            {
-                                txt.Name = ctrlName;
-                            }
-                            if (ctrlSpec.IsPassword)
-                            {
-                                txt.InputMask = "Password";
-                            }
-                            controlCount++;
-                            topTwips += (rowHeight + rowGap);
-                        }
-                        else if (ctrlType.Equals("Label", StringComparison.OrdinalIgnoreCase))
-                        {
-                            dynamic lbl = app.CreateControl(tempFormName, 100, 0, "", "", 300, topTwips, labelWidth + textWidth, rowHeight + 100);
-                            if (!string.IsNullOrWhiteSpace(ctrlName))
-                            {
-                                lbl.Name = ctrlName;
-                            }
-                            lbl.Caption = ctrlSpec.Caption ?? ctrlSpec.Label ?? "Label";
-                            controlCount++;
-                            topTwips += (rowHeight + rowGap + 100);
-                        }
-                    }
-                }
+                int controlCount = AddControlsToContainer(app, tempFormName, controls, isReport: false);
 
                 // 2. Guardar formulario con el nombre definitivo y cerrar
                 // DoCmd.Save(acForm = 2, tempFormName)
@@ -731,6 +654,487 @@ namespace Balansoft.AIAddin.Access.Helpers
             {
                 throw new BlsComException("CreateAccessForm", BlsComCategory.Other, $"Fallo al crear formulario '{name}': {ex.Message}", ex);
             }
+        }
+
+        /// <summary>
+        /// Modifica un formulario Access existente abriéndolo en vista Diseño, actualizando su título y agregando controles.
+        /// </summary>
+        public static CreateFormResult ModifyAccessForm(
+            object? accessApp,
+            string name,
+            string? caption,
+            System.Collections.Generic.IReadOnlyList<CreateFormControl>? controls)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+
+            if (accessApp == null)
+            {
+                throw new BlsComException("ModifyAccessForm", BlsComCategory.UnexpectedType, "accessApp es null", null);
+            }
+
+            try
+            {
+                dynamic app = accessApp;
+                dynamic doCmd = app.DoCmd;
+
+                // acDesign = 1
+                doCmd.OpenForm(name, 1);
+                dynamic form = app.Forms[name];
+
+                if (!string.IsNullOrWhiteSpace(caption))
+                {
+                    form.Caption = caption;
+                }
+
+                int controlCount = AddControlsToContainer(app, name, controls, isReport: false);
+
+                // DoCmd.Save(acForm = 2, name), DoCmd.Close(acForm = 2, name, acSaveYes = 1)
+                doCmd.Save(2, name);
+                doCmd.Close(2, name, 1);
+
+                return new CreateFormResult(name, true, controlCount, $"Formulario '{name}' modificado exitosamente ({controlCount} controles agregados).");
+            }
+            catch (Exception ex)
+            {
+                throw new BlsComException("ModifyAccessForm", BlsComCategory.Other, $"Fallo al modificar formulario '{name}': {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// Crea un nuevo reporte Access en vista Diseño con los controles especificados y lo guarda.
+        /// </summary>
+        public static ReportOpResult CreateAccessReport(
+            object? accessApp,
+            string name,
+            string? caption,
+            string? recordSource,
+            System.Collections.Generic.IReadOnlyList<CreateFormControl>? controls)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+
+            if (accessApp == null)
+            {
+                throw new BlsComException("CreateAccessReport", BlsComCategory.UnexpectedType, "accessApp es null", null);
+            }
+
+            try
+            {
+                dynamic app = accessApp;
+                dynamic report = app.CreateReport();
+                string tempReportName = (string)report.Name;
+
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(caption))
+                    {
+                        report.Caption = caption;
+                    }
+                    if (!string.IsNullOrWhiteSpace(recordSource))
+                    {
+                        report.RecordSource = recordSource;
+                    }
+                }
+                catch
+                {
+                    // Propiedades no críticas
+                }
+
+                int controlCount = AddControlsToContainer(app, tempReportName, controls, isReport: true);
+
+                // acReport = 3, acSaveYes = 1
+                dynamic doCmd = app.DoCmd;
+                doCmd.Save(3, tempReportName);
+                doCmd.Close(3, tempReportName, 1);
+
+                if (!tempReportName.Equals(name, StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        doCmd.Rename(name, 3, tempReportName);
+                    }
+                    catch
+                    {
+                        // Si ya existía o falla rename
+                    }
+                }
+
+                return new ReportOpResult(name, true, controlCount, $"Reporte '{name}' creado exitosamente con {controlCount} controles.");
+            }
+            catch (Exception ex)
+            {
+                throw new BlsComException("CreateAccessReport", BlsComCategory.Other, $"Fallo al crear reporte '{name}': {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// Modifica un reporte Access existente abriéndolo en vista Diseño, actualizando propiedades y agregando controles.
+        /// </summary>
+        public static ReportOpResult ModifyAccessReport(
+            object? accessApp,
+            string name,
+            string? caption,
+            string? recordSource,
+            System.Collections.Generic.IReadOnlyList<CreateFormControl>? controls)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+
+            if (accessApp == null)
+            {
+                throw new BlsComException("ModifyAccessReport", BlsComCategory.UnexpectedType, "accessApp es null", null);
+            }
+
+            try
+            {
+                dynamic app = accessApp;
+                dynamic doCmd = app.DoCmd;
+
+                // acViewDesign = 1
+                doCmd.OpenReport(name, 1);
+                dynamic report = app.Reports[name];
+
+                if (!string.IsNullOrWhiteSpace(caption))
+                {
+                    report.Caption = caption;
+                }
+                if (!string.IsNullOrWhiteSpace(recordSource))
+                {
+                    report.RecordSource = recordSource;
+                }
+
+                int controlCount = AddControlsToContainer(app, name, controls, isReport: true);
+
+                // acReport = 3, acSaveYes = 1
+                doCmd.Save(3, name);
+                doCmd.Close(3, name, 1);
+
+                return new ReportOpResult(name, true, controlCount, $"Reporte '{name}' modificado exitosamente ({controlCount} controles agregados).");
+            }
+            catch (Exception ex)
+            {
+                throw new BlsComException("ModifyAccessReport", BlsComCategory.Other, $"Fallo al modificar reporte '{name}': {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// Elimina un formulario Access existente previa confirmación explícita.
+        /// </summary>
+        public static CreateFormResult DeleteAccessForm(object? accessApp, string name, bool confirm)
+            => new CreateFormResult(
+                name,
+                DeleteAccessObject(accessApp, "DeleteAccessForm", 2, name, confirm, "formulario"),
+                0,
+                $"Formulario '{name}' eliminado exitosamente.");
+
+        /// <summary>
+        /// Elimina un reporte Access existente previa confirmación explícita.
+        /// </summary>
+        public static ReportOpResult DeleteAccessReport(object? accessApp, string name, bool confirm)
+            => new ReportOpResult(
+                name,
+                DeleteAccessObject(accessApp, "DeleteAccessReport", 3, name, confirm, "reporte"),
+                0,
+                $"Reporte '{name}' eliminado exitosamente.");
+
+        private static bool DeleteAccessObject(
+            object? accessApp,
+            string operation,
+            int objectType,
+            string name,
+            bool confirm,
+            string label)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+            if (!confirm)
+            {
+                throw new BlsComException(operation, BlsComCategory.Other, $"Se requiere confirm=true para eliminar el {label} '{name}'.", null);
+            }
+            if (accessApp == null)
+            {
+                throw new BlsComException(operation, BlsComCategory.UnexpectedType, "accessApp es null", null);
+            }
+
+            try
+            {
+                dynamic app = accessApp;
+                dynamic doCmd = app.DoCmd;
+                doCmd.DeleteObject(objectType, name);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                throw new BlsComException(operation, BlsComCategory.Other, $"Fallo al eliminar {label} '{name}': {ex.Message}", ex);
+            }
+        }
+
+        private static readonly System.Collections.Generic.HashSet<string> AllowedControlProperties =
+            new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "Caption",
+                "RecordSource",
+                "ControlSource",
+                "InputMask",
+                "Visible",
+                "Enabled",
+                "DefaultValue"
+            };
+
+        /// <summary>
+        /// Ejecuta un procedimiento o función VBA pública mediante Access.Application.Run.
+        /// </summary>
+        public static VbaRunResult RunAccessVba(
+            object? accessApp,
+            string procedure,
+            System.Collections.Generic.IReadOnlyList<string>? args)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(procedure, nameof(procedure));
+            if (accessApp == null)
+            {
+                throw new BlsComException("RunAccessVba", BlsComCategory.UnexpectedType, "accessApp es null", null);
+            }
+
+            try
+            {
+                dynamic app = accessApp;
+                object? result = (args == null || args.Count == 0)
+                    ? app.Run(procedure)
+                    : args.Count switch
+                    {
+                        1 => app.Run(procedure, args[0]),
+                        2 => app.Run(procedure, args[0], args[1]),
+                        3 => app.Run(procedure, args[0], args[1], args[2]),
+                        4 => app.Run(procedure, args[0], args[1], args[2], args[3]),
+                        _ => throw new BlsComException("RunAccessVba", BlsComCategory.Other, "Se admiten como máximo 4 argumentos en run_vba.", null)
+                    };
+
+                return new VbaRunResult(procedure, true, result?.ToString(), $"Procedimiento '{procedure}' ejecutado.");
+            }
+            catch (BlsComException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new BlsComException("RunAccessVba", BlsComCategory.Other, $"Fallo al ejecutar '{procedure}': {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// Lee una propiedad permitida (allowlist) de un formulario, reporte o control en Access.
+        /// </summary>
+        public static ControlPropertyResult GetAccessControlProperty(
+            object? accessApp,
+            string objectType,
+            string objectName,
+            string? controlName,
+            string propertyName)
+        {
+            ValidatePropertyArgs("GetAccessControlProperty", objectType, objectName, propertyName);
+            if (accessApp == null)
+            {
+                throw new BlsComException("GetAccessControlProperty", BlsComCategory.UnexpectedType, "accessApp es null", null);
+            }
+
+            try
+            {
+                dynamic app = accessApp;
+                dynamic doCmd = app.DoCmd;
+                bool isReport = objectType.Equals("Report", StringComparison.OrdinalIgnoreCase);
+
+                if (isReport) doCmd.OpenReport(objectName, 1);
+                else doCmd.OpenForm(objectName, 1);
+
+                dynamic container = isReport ? app.Reports[objectName] : app.Forms[objectName];
+                dynamic target = string.IsNullOrWhiteSpace(controlName) ? container : container.Controls[controlName!];
+
+                object? val = ReadAllowedProperty(target, propertyName);
+                doCmd.Close(isReport ? 3 : 2, objectName, 2); // acSaveNo = 2
+
+                return new ControlPropertyResult(objectName, controlName, propertyName, val?.ToString(), true, "Propiedad leída.");
+            }
+            catch (BlsComException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new BlsComException("GetAccessControlProperty", BlsComCategory.Other, $"Fallo al leer '{propertyName}': {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>
+        /// Asigna una propiedad permitida (allowlist) de un formulario, reporte o control en Access y guarda.
+        /// </summary>
+        public static ControlPropertyResult SetAccessControlProperty(
+            object? accessApp,
+            string objectType,
+            string objectName,
+            string? controlName,
+            string propertyName,
+            string value)
+        {
+            ValidatePropertyArgs("SetAccessControlProperty", objectType, objectName, propertyName);
+            if (accessApp == null)
+            {
+                throw new BlsComException("SetAccessControlProperty", BlsComCategory.UnexpectedType, "accessApp es null", null);
+            }
+
+            try
+            {
+                dynamic app = accessApp;
+                dynamic doCmd = app.DoCmd;
+                bool isReport = objectType.Equals("Report", StringComparison.OrdinalIgnoreCase);
+
+                if (isReport) doCmd.OpenReport(objectName, 1);
+                else doCmd.OpenForm(objectName, 1);
+
+                dynamic container = isReport ? app.Reports[objectName] : app.Forms[objectName];
+                dynamic target = string.IsNullOrWhiteSpace(controlName) ? container : container.Controls[controlName!];
+
+                WriteAllowedProperty(target, propertyName, value);
+                int acObj = isReport ? 3 : 2;
+                doCmd.Save(acObj, objectName);
+                doCmd.Close(acObj, objectName, 1); // acSaveYes = 1
+
+                return new ControlPropertyResult(objectName, controlName, propertyName, value, true, $"Propiedad '{propertyName}' actualizada.");
+            }
+            catch (BlsComException)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                throw new BlsComException("SetAccessControlProperty", BlsComCategory.Other, $"Fallo al escribir '{propertyName}': {ex.Message}", ex);
+            }
+        }
+
+        private static void ValidatePropertyArgs(string operation, string objectType, string objectName, string propertyName)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(objectType, nameof(objectType));
+            BlsContract.RequiresNotNullOrWhiteSpace(objectName, nameof(objectName));
+            BlsContract.RequiresNotNullOrWhiteSpace(propertyName, nameof(propertyName));
+
+            if (!objectType.Equals("Form", StringComparison.OrdinalIgnoreCase) &&
+                !objectType.Equals("Report", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new BlsComException(operation, BlsComCategory.Other, "objectType debe ser 'Form' o 'Report'.", null);
+            }
+            if (!AllowedControlProperties.Contains(propertyName))
+            {
+                throw new BlsComException(operation, BlsComCategory.Other, $"Propiedad '{propertyName}' no permitida por la allowlist.", null);
+            }
+        }
+
+        private static object? ReadAllowedProperty(dynamic target, string propertyName)
+        {
+            if (propertyName.Equals("Caption", StringComparison.OrdinalIgnoreCase)) return target.Caption;
+            if (propertyName.Equals("RecordSource", StringComparison.OrdinalIgnoreCase)) return target.RecordSource;
+            if (propertyName.Equals("ControlSource", StringComparison.OrdinalIgnoreCase)) return target.ControlSource;
+            if (propertyName.Equals("InputMask", StringComparison.OrdinalIgnoreCase)) return target.InputMask;
+            if (propertyName.Equals("Visible", StringComparison.OrdinalIgnoreCase)) return target.Visible;
+            if (propertyName.Equals("Enabled", StringComparison.OrdinalIgnoreCase)) return target.Enabled;
+            if (propertyName.Equals("DefaultValue", StringComparison.OrdinalIgnoreCase)) return target.DefaultValue;
+            return null;
+        }
+
+        private static void WriteAllowedProperty(dynamic target, string propertyName, string value)
+        {
+            if (propertyName.Equals("Caption", StringComparison.OrdinalIgnoreCase)) target.Caption = value;
+            else if (propertyName.Equals("RecordSource", StringComparison.OrdinalIgnoreCase)) target.RecordSource = value;
+            else if (propertyName.Equals("ControlSource", StringComparison.OrdinalIgnoreCase)) target.ControlSource = value;
+            else if (propertyName.Equals("InputMask", StringComparison.OrdinalIgnoreCase)) target.InputMask = value;
+            else if (propertyName.Equals("Visible", StringComparison.OrdinalIgnoreCase)) target.Visible = bool.Parse(value);
+            else if (propertyName.Equals("Enabled", StringComparison.OrdinalIgnoreCase)) target.Enabled = bool.Parse(value);
+            else if (propertyName.Equals("DefaultValue", StringComparison.OrdinalIgnoreCase)) target.DefaultValue = value;
+        }
+
+        private static int AddControlsToContainer(
+            dynamic app,
+            string containerName,
+            System.Collections.Generic.IReadOnlyList<CreateFormControl>? controls,
+            bool isReport)
+        {
+            int controlCount = 0;
+            if (controls == null || controls.Count == 0)
+            {
+                return 0;
+            }
+
+            // Access constants: acDetail = 0, acLabel = 100, acTextBox = 109, acCommandButton = 104
+            int topTwips = 300;
+            int leftTwips = 300;
+            int labelWidth = 1800;
+            int textWidth = 3000;
+            int rowHeight = 350;
+            int rowGap = 200;
+
+            foreach (var ctrlSpec in controls)
+            {
+                string ctrlType = ctrlSpec.Type?.Trim() ?? string.Empty;
+                string ctrlName = ctrlSpec.Name?.Trim() ?? string.Empty;
+
+                if (ctrlType.Equals("CommandButton", StringComparison.OrdinalIgnoreCase) ||
+                    ctrlType.Equals("Button", StringComparison.OrdinalIgnoreCase))
+                {
+                    dynamic btn = isReport
+                        ? app.CreateReportControl(containerName, 104, 0, "", "", leftTwips, topTwips, 1600, 450)
+                        : app.CreateControl(containerName, 104, 0, "", "", leftTwips, topTwips, 1600, 450);
+                    if (!string.IsNullOrWhiteSpace(ctrlName))
+                    {
+                        btn.Name = ctrlName;
+                    }
+                    if (!string.IsNullOrWhiteSpace(ctrlSpec.Caption))
+                    {
+                        btn.Caption = ctrlSpec.Caption;
+                    }
+                    controlCount++;
+                    leftTwips += 1800;
+                    if (leftTwips > 5000)
+                    {
+                        leftTwips = 300;
+                        topTwips += 600;
+                    }
+                }
+                else if (ctrlType.Equals("TextBox", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!string.IsNullOrWhiteSpace(ctrlSpec.Label))
+                    {
+                        dynamic lbl = isReport
+                            ? app.CreateReportControl(containerName, 100, 0, "", "", 300, topTwips, labelWidth, rowHeight)
+                            : app.CreateControl(containerName, 100, 0, "", "", 300, topTwips, labelWidth, rowHeight);
+                        lbl.Caption = ctrlSpec.Label;
+                        controlCount++;
+                    }
+
+                    dynamic txt = isReport
+                        ? app.CreateReportControl(containerName, 109, 0, "", "", 300 + labelWidth + 100, topTwips, textWidth, rowHeight)
+                        : app.CreateControl(containerName, 109, 0, "", "", 300 + labelWidth + 100, topTwips, textWidth, rowHeight);
+                    if (!string.IsNullOrWhiteSpace(ctrlName))
+                    {
+                        txt.Name = ctrlName;
+                    }
+                    if (ctrlSpec.IsPassword)
+                    {
+                        txt.InputMask = "Password";
+                    }
+                    controlCount++;
+                    topTwips += (rowHeight + rowGap);
+                }
+                else if (ctrlType.Equals("Label", StringComparison.OrdinalIgnoreCase))
+                {
+                    dynamic lbl = isReport
+                        ? app.CreateReportControl(containerName, 100, 0, "", "", 300, topTwips, labelWidth + textWidth, rowHeight + 100)
+                        : app.CreateControl(containerName, 100, 0, "", "", 300, topTwips, labelWidth + textWidth, rowHeight + 100);
+                    if (!string.IsNullOrWhiteSpace(ctrlName))
+                    {
+                        lbl.Name = ctrlName;
+                    }
+                    lbl.Caption = ctrlSpec.Caption ?? ctrlSpec.Label ?? "Label";
+                    controlCount++;
+                    topTwips += (rowHeight + rowGap + 100);
+                }
+            }
+
+            return controlCount;
         }
 
         /// <summary>

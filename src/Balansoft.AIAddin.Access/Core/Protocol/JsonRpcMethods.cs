@@ -25,8 +25,16 @@ public static class JsonRpcMethods
     public const string ListObjects      = "list_objects";
     public const string ObjectDetail     = "object_detail";
 
-    // Access authoring & migration (9)
+    // Access authoring & migration (12)
     public const string CreateForm                    = "create_form";
+    public const string ModifyForm                    = "modify_form";
+    public const string CreateReport                  = "create_report";
+    public const string ModifyReport                  = "modify_report";
+    public const string DeleteForm                    = "delete_form";
+    public const string DeleteReport                  = "delete_report";
+    public const string RunVba                        = "run_vba";
+    public const string GetControlProperty            = "get_control_property";
+    public const string SetControlProperty            = "set_control_property";
     public const string CreateTable                   = "create_table";
     public const string CreateQuery                   = "create_query";
     public const string ExecuteSql                    = "execute_sql";
@@ -44,7 +52,8 @@ public static class JsonRpcMethods
         {
             ListModules, ReadModule, WriteModule, CreateModule, DeleteModule,
             GetSelection, GetActiveModule, ProjectSummary, ListObjects, ObjectDetail,
-            CreateForm, CreateTable, CreateQuery, ExecuteSql, CreateRibbon,
-            ListCommandBars, MigrateCommandBarToRibbon, InspectAdp, MigrateAdpToAccdb
+            CreateForm, ModifyForm, CreateReport, ModifyReport, DeleteForm, DeleteReport, CreateTable, CreateQuery, ExecuteSql, CreateRibbon,
+            ListCommandBars, MigrateCommandBarToRibbon, InspectAdp, MigrateAdpToAccdb,
+            RunVba, GetControlProperty, SetControlProperty
         };
 }

@@ -43,6 +43,58 @@ namespace Balansoft.AIAddin.AccessIntegration
             return BlsComHelper.CreateAccessForm(_accessApp, name, caption, controls);
         }
 
+        public CreateFormResult ModifyForm(string name, string? caption, IReadOnlyList<CreateFormControl>? controls)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+            return BlsComHelper.ModifyAccessForm(_accessApp, name, caption, controls);
+        }
+
+        public ReportOpResult CreateReport(string name, string? caption, string? recordSource, IReadOnlyList<CreateFormControl>? controls)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+            return BlsComHelper.CreateAccessReport(_accessApp, name, caption, recordSource, controls);
+        }
+
+        public ReportOpResult ModifyReport(string name, string? caption, string? recordSource, IReadOnlyList<CreateFormControl>? controls)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+            return BlsComHelper.ModifyAccessReport(_accessApp, name, caption, recordSource, controls);
+        }
+
+        public CreateFormResult DeleteForm(string name, bool confirm)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+            return BlsComHelper.DeleteAccessForm(_accessApp, name, confirm);
+        }
+
+        public ReportOpResult DeleteReport(string name, bool confirm)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
+            return BlsComHelper.DeleteAccessReport(_accessApp, name, confirm);
+        }
+
+        public VbaRunResult RunVba(string procedure, IReadOnlyList<string>? args)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(procedure, nameof(procedure));
+            return BlsComHelper.RunAccessVba(_accessApp, procedure, args);
+        }
+
+        public ControlPropertyResult GetControlProperty(string objectType, string objectName, string? controlName, string propertyName)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(objectType, nameof(objectType));
+            BlsContract.RequiresNotNullOrWhiteSpace(objectName, nameof(objectName));
+            BlsContract.RequiresNotNullOrWhiteSpace(propertyName, nameof(propertyName));
+            return BlsComHelper.GetAccessControlProperty(_accessApp, objectType, objectName, controlName, propertyName);
+        }
+
+        public ControlPropertyResult SetControlProperty(string objectType, string objectName, string? controlName, string propertyName, string value)
+        {
+            BlsContract.RequiresNotNullOrWhiteSpace(objectType, nameof(objectType));
+            BlsContract.RequiresNotNullOrWhiteSpace(objectName, nameof(objectName));
+            BlsContract.RequiresNotNullOrWhiteSpace(propertyName, nameof(propertyName));
+            return BlsComHelper.SetAccessControlProperty(_accessApp, objectType, objectName, controlName, propertyName, value);
+        }
+
         public TableOpResult CreateTable(string name, IReadOnlyList<CreateColumnSpec> columns)
         {
             BlsContract.RequiresNotNullOrWhiteSpace(name, nameof(name));
